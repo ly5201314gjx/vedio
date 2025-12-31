@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>影视资源 - 简洁自然</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        /* Custom Scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5f5f4; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6d3d1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a29e; 
+        }
+
+        /* Glassmorphism utilities */
+        .glass {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(231, 229, 228, 0.6);
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 3px solid #e7e5e4;
+            border-top: 3px solid #57534e;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Smooth fade in */
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+            opacity: 0;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Line clamp for text */
+        .line-clamp-1 {
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        /* Custom scrollbar for episode list */
+        .episode-scroll::-webkit-scrollbar {
+            height: 6px;
+        }
+        .episode-scroll::-webkit-scrollbar-track {
+            background: #44403c;
+            border-radius: 3px;
+        }
+        .episode-scroll::-webkit-scrollbar-thumb {
+            background: #78716c;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-700 antialiased font-sans min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="fixed top-0 w-full z-40 glass transition-all duration-300">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <!-- Logo / Title -->
+            <div class="flex items-center gap-2 cursor-pointer" onclick="app.resetHome()">
+                <div class="w-8 h-8 bg-stone-800 text-white rounded-lg flex items-center justify-center font-bold text-lg">M</div>
+                <h1 class="text-lg font-medium tracking-tight text-stone-800">影视<span class="text-stone-400">资源</span></h1>
+            </div>
+
+            <!-- Desktop Nav / Mobile Menu Button -->
+            <div class="flex items-center gap-2 md:gap-4">
+                <button onclick="app.openSearch()" class="p-2 hover:bg-stone-200/50 rounded-full transition-colors text-stone-600" title="检索">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                </button>
+                <button onclick="app.openFavorites()" class="p-2 hover:bg-stone-200/50 rounded-full transition-colors text-stone-600" title="收藏夹">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
+                    </svg>
+                </button>
+                <button onclick="app.openSources()" class="p-2 hover:bg-stone-200/50 rounded-full transition-colors text-stone-600" title="换源">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                    </svg>
+                </button>
+                <button onclick="app.openCategories()" class="px-4 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-100 text-sm rounded-full transition-colors shadow-sm" title="分类">
+                    分类
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow pt-24 pb-12 px-4 max-w-6xl mx-auto w-full">
+        
+        <!-- Status Bar -->
+        <div id="status-bar" class="flex items-center justify-between mb-6 text-sm text-stone-500">
+            <span id="current-source-label" class="bg-stone-200 px-2 py-1 rounded text-xs">量子资源</span>
+            <span id="current-category-label" class="hidden"></span>
+        </div>
+
+        <!-- Video Grid -->
+        <div id="video-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+            <!-- Content injected by JS -->
+            <div class="col-span-full flex justify-center py-20">
+                <div class="loader text-stone-400"></div>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="mt-12 flex justify-center items-center gap-4">
+            <button onclick="app.prevPage()" id="btn-prev" class="px-4 py-2 bg-white border border-stone-200 rounded-lg text-stone-600 hover:bg-stone-50 disabled:opacity-50 transition-colors shadow-sm">上一页</button>
+            <span id="page-indicator" class="text-stone-600 font-medium font-mono">1</span>
+            <button onclick="app.nextPage()" id="btn-next" class="px-4 py-2 bg-white border border-stone-200 rounded-lg text-stone-600 hover:bg-stone-50 transition-colors shadow-sm">下一页</button>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-stone-200 py-8 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center">
+            <p class="text-stone-500 text-sm mb-2">简洁 · 自然 · 流畅</p>
+            <p class="text-stone-400 text-xs">转述请联系 VX: <span class="text-stone-600 font-mono select-all">gjxly0304</span></p>
+        </div>
+    </footer>
+
+    <!-- Modals Overlay -->
+    <div id="modal-overlay" class="fixed inset-0 bg-stone-900/30 backdrop-blur-sm z-50 hidden transition-opacity opacity-0 flex items-center justify-center p-4" onclick="if(event.target === this) app.closeModal()">
+        
+        <!-- Search Modal -->
+        <div id="modal-search" class="bg-white w-full max-w-md rounded-2xl shadow-xl p-6 hidden scale-95 transition-transform duration-200">
+            <h3 class="text-lg font-medium text-stone-800 mb-4">搜索资源</h3>
+            <div class="relative">
+                <input type="text" id="search-input" placeholder="输入片名、演员或角色..." class="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-stone-400 transition-all text-stone-700" onkeypress="if(event.key === 'Enter') app.doSearch()">
+                <button onclick="app.doSearch()" class="absolute right-2 top-2 p-1.5 bg-stone-800 text-white rounded-lg hover:bg-stone-700 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                    </svg>
+                </button>
+            </div>
+            <div class="mt-4 flex justify-end">
+                <button onclick="app.closeModal()" class="text-stone-500 hover:text-stone-700 text-sm">关闭</button>
+            </div>
+        </div>
+
+        <!-- Categories Modal -->
+        <div id="modal-categories" class="bg-white w-full max-w-2xl rounded-2xl shadow-xl hidden scale-95 transition-transform duration-200">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-medium text-stone-800">分类筛选</h3>
+                    <button onclick="app.closeModal()" class="p-1 rounded-full hover:bg-stone-100 text-stone-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                
+                <!-- Special Modes Section -->
+                <div class="mb-4 p-3 bg-amber-50 rounded-lg border border-amber-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-medium text-stone-700">特殊榜单</h4>
+                        <span class="text-xs text-stone-500">可与分类组合筛选</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btn-hot" onclick="app.toggleSpecialMode('hot')" 
+                            class="px-4 py-2 text-sm rounded-lg border transition-colors bg-white border-stone-200 text-stone-600 hover:bg-stone-50">
+                            🔥 热门榜
+                        </button>
+                        <button id="btn-score" onclick="app.toggleSpecialMode('score')" 
+                            class="px-4 py-2 text-sm rounded-lg border transition-colors bg-white border-stone-200 text-stone-600 hover:bg-stone-50">
+                            ⭐ 高分榜
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Categories Container -->
+                <div id="categories-container" class="max-h-[40vh] overflow-y-auto">
+                    <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                        <!-- Categories injected here -->
+                        <div class="col-span-full text-center text-stone-400 py-4">加载中...</div>
+                    </div>
+                </div>
+                
+                <!-- Apply Button -->
+                <div class="mt-4 flex justify-between items-center pt-4 border-t border-stone-200">
+                    <span id="selected-count" class="text-sm text-stone-500">未选择分类</span>
+                    <div class="flex gap-2">
+                        <button onclick="app.clearSelection()" class="px-4 py-2 text-sm border border-stone-300 rounded-lg text-stone-600 hover:bg-stone-50 transition-colors">
+                            清空选择
+                        </button>
+                        <button onclick="app.applyFilters()" class="px-4 py-2 text-sm bg-stone-800 text-white rounded-lg hover:bg-stone-700 transition-colors">
+                            应用筛选
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Source Manager Modal -->
+        <div id="modal-sources" class="bg-white w-full max-w-md rounded-2xl shadow-xl p-6 hidden scale-95 transition-transform duration-200">
+            <h3 class="text-lg font-medium text-stone-800 mb-4">API 换源</h3>
+            
+            <div class="space-y-3 mb-6">
+                <div>
+                    <label class="block text-xs font-medium text-stone-500 mb-1">源名称</label>
+                    <input type="text" id="source-name" placeholder="例如：默认源" class="w-full text-sm bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-stone-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-stone-500 mb-1">API 地址</label>
+                    <input type="text" id="source-url" placeholder="https://..." class="w-full text-sm bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-stone-400">
+                </div>
+                <button onclick="app.addSource()" class="w-full bg-stone-800 text-white text-sm py-2 rounded-lg hover:bg-stone-700 transition-colors">添加 / 更新</button>
+            </div>
+
+            <h4 class="text-sm font-medium text-stone-800 mb-2">可用源列表</h4>
+            <div id="sources-list" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                <!-- Sources list -->
+            </div>
+        </div>
+
+        <!-- Favorites Modal -->
+        <div id="modal-favorites" class="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 hidden scale-95 transition-transform duration-200 flex flex-col max-h-[80vh]">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-stone-800">我的收藏</h3>
+                <button onclick="app.closeModal()" class="p-1 rounded-full hover:bg-stone-100 text-stone-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="favorites-container" class="flex-grow overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-4 pr-2">
+                <p class="col-span-full text-center text-stone-400 py-8">暂无收藏</p>
+            </div>
+        </div>
+
+        <!-- Player Modal -->
+        <div id="modal-player" class="bg-black w-full max-w-4xl rounded-xl shadow-2xl overflow-hidden hidden scale-95 transition-transform duration-200 flex flex-col">
+            <div class="flex justify-between items-center bg-stone-900 p-3 text-stone-300 border-b border-stone-800">
+                <h3 id="player-title" class="text-sm font-medium truncate pr-4">播放器</h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="app.refreshPlayer()" class="p-1.5 hover:bg-stone-800 rounded transition-colors" title="刷新播放器">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                        </svg>
+                    </button>
+                    <button onclick="app.closePlayer()" class="p-1.5 hover:bg-stone-800 rounded transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="relative w-full aspect-video bg-black">
+                <video id="video-player" class="w-full h-full" controls playsinline></video>
+                <div id="player-error" class="absolute inset-0 bg-black/90 hidden items-center justify-center flex-col gap-4">
+                    <svg class="w-16 h-16 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    <p class="text-stone-400 text-sm">播放失败，请尝试刷新或外部播放</p>
+                    <div class="flex gap-3">
+                        <button onclick="app.retryCurrentEpisode()" class="px-4 py-2 bg-stone-800 text-white text-sm rounded-lg hover:bg-stone-700 transition-colors">重试</button>
+                        <button onclick="app.openCurrentExternal()" class="px-4 py-2 border border-stone-600 text-stone-400 text-sm rounded-lg hover:bg-stone-800 transition-colors">外部播放</button>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-stone-900 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs text-stone-500">播放列表</span>
+                    <div class="flex gap-2">
+                        <button onclick="app.openEpisodeList()" class="p-1.5 hover:bg-stone-800 rounded transition-colors text-stone-400" title="展开剧集">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                            </svg>
+                        </button>
+                        <button id="player-ext-btn" class="text-xs px-3 py-1 border border-stone-700 rounded text-stone-400 hover:bg-stone-800 hover:text-stone-200 transition-colors">跳转播放</button>
+                        <button id="player-fav-btn" class="text-xs px-3 py-1 border border-stone-700 rounded text-stone-400 hover:bg-stone-800 hover:text-stone-200 transition-colors">收藏</button>
+                    </div>
+                </div>
+                <div id="player-episodes" class="flex gap-2 overflow-x-auto pb-2 episode-scroll">
+                    <!-- Episodes -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Video Details Modal -->
+        <div id="modal-details" class="bg-white w-full max-w-2xl rounded-2xl shadow-xl p-6 hidden scale-95 transition-transform duration-200 max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-stone-800">影视详情</h3>
+                <button onclick="app.closeModal()" class="p-1 rounded-full hover:bg-stone-100 text-stone-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="details-content" class="flex-grow overflow-y-auto pr-2">
+                <!-- Details content injected here -->
+            </div>
+        </div>
+        
+        <!-- Episode List Modal -->
+        <div id="modal-episodes" class="bg-white w-full max-w-3xl rounded-2xl shadow-xl p-6 hidden scale-95 transition-transform duration-200 max-h-[80vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium text-stone-800">剧集列表</h3>
+                <button onclick="app.closeModal()" class="p-1 rounded-full hover:bg-stone-100 text-stone-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div id="episode-grid" class="flex-grow overflow-y-auto grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 pr-2">
+                <!-- Episodes grid injected here -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const DEFAULT_API = 'https://cj.lziapi.com/api.php/provide/vod/';
+        
+        // CORS代理列表 - 按优先级排序
+        const CORS_PROXIES = [
+            '', // 首先尝试直连
+            'https://api.allorigins.win/raw?url=',
+            'https://corsproxy.io/?',
+            'https://api.codetabs.com/v1/proxy?quest='
+        ];
+        
+        const app = {
+            state: {
+                currentApi: DEFAULT_API,
+                currentApiName: '量子资源',
+                page: 1,
+                typeId: null,
+                keyword: '',
+                sources: [],
+                favorites: [],
+                currentVideo: null,
+                currentEpisodes: [],
+                currentEpisodeIndex: 0,
+                currentPlayUrl: '',
+                workingProxy: '', // 记住可用的代理
+                proxyTested: false,
+                watchHistory: {}, // 记录观看历史 {vodId: episodeIndex}
+                currentVideos: [], // 存储当前页面的视频数据
+                selectedCategories: new Set(), // 存储选中的分类
+                specialMode: null // 'hot' 或 'score' 或 null
+            },
+
+            init() {
+                // Define default high-quality sources
+                const defaultSources = [
+                    { name: '量子资源', url: 'https://cj.lziapi.com/api.php/provide/vod/' },
+                    { name: '非凡资源', url: 'https://cj.ffzyapi.com/api.php/provide/vod/' },
+                    { name: '暴风资源', url: 'https://bfzyapi.com/api.php/provide/vod/' },
+                    { name: '快车资源', url: 'https://caiji.kczyapi.com/api.php/provide/vod/' },
+                    { name: '索尼资源', url: 'https://suoniapi.com/api.php/provide/vod/' },
+                    { name: '红牛资源', url: 'https://www.hongniuzy2.com/api.php/provide/vod/' },
+                    { name: '闪电资源', url: 'https://sdzyapi.com/api.php/provide/vod/' },
+                    { name: '天空资源', url: 'https://api.tiankongapi.com/api.php/provide/vod/' }
+                ];
+
+                // Load settings
+                const savedSources = localStorage.getItem('v_sources');
+                if (savedSources) {
+                    this.state.sources = JSON.parse(savedSources);
+                    const oldDefault = this.state.sources.find(s => s.name === '默认源' && s.url === DEFAULT_API);
+                    if (oldDefault) {
+                        oldDefault.name = '量子资源';
+                        localStorage.setItem('v_sources', JSON.stringify(this.state.sources));
+                    }
+                } else {
+                    this.state.sources = defaultSources;
+                    localStorage.setItem('v_sources', JSON.stringify(this.state.sources));
+                }
+
+                const savedApi = localStorage.getItem('v_current_api');
+                if (savedApi) {
+                    const found = this.state.sources.find(s => s.url === savedApi);
+                    if (found) {
+                        this.state.currentApi = found.url;
+                        this.state.currentApiName = found.name;
+                    }
+                } else {
+                    this.state.currentApi = defaultSources[0].url;
+                    this.state.currentApiName = defaultSources[0].name;
+                }
+
+                const savedFavs = localStorage.getItem('v_favorites');
+                if (savedFavs) this.state.favorites = JSON.parse(savedFavs);
+                
+                const savedHistory = localStorage.getItem('v_watch_history');
+                if (savedHistory) this.state.watchHistory = JSON.parse(savedHistory);
+
+                // 检查缓存的可用代理
+                const savedProxy = localStorage.getItem('v_working_proxy');
+                if (savedProxy !== null) {
+                    this.state.workingProxy = savedProxy;
+                    this.state.proxyTested = true;
+                }
+
+                this.updateStatusBar();
+                this.fetchVideos();
+            },
+
+            // --- 带超时的Fetch ---
+            async fetchWithTimeout(url, timeout = 8000) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), timeout);
+                
+                try {
+                    const response = await fetch(url, { 
+                        signal: controller.signal,
+                        headers: {
+                            'Accept': 'application/json, text/plain, */*'
+                        }
+                    });
+                    clearTimeout(timeoutId);
+                    return response;
+                } catch (error) {
+                    clearTimeout(timeoutId);
+                    throw error;
+                }
+            },
+
+            // --- 尝试多个代理获取数据 ---
+            async fetchWithProxy(targetUrl) {
+                // 如果已经测试过可用代理，优先使用
+                if (this.state.proxyTested && this.state.workingProxy !== undefined) {
+                    try {
+                        const proxyUrl = this.state.workingProxy + encodeURIComponent(targetUrl);
+                        const finalUrl = this.state.workingProxy ? proxyUrl : targetUrl;
+                        const res = await this.fetchWithTimeout(finalUrl);
+                        if (res.ok) {
+                            return res;
+                        }
+                    } catch (e) {
+                        console.log('缓存代理失败，尝试其他代理...');
+                        this.state.proxyTested = false;
+                    }
+                }
+
+                // 依次尝试各个代理
+                for (let i = 0; i < CORS_PROXIES.length; i++) {
+                    const proxy = CORS_PROXIES[i];
+                    try {
+                        const proxyUrl = proxy ? proxy + encodeURIComponent(targetUrl) : targetUrl;
+                        console.log(`尝试连接 [${i + 1}/${CORS_PROXIES.length}]: ${proxy || '直连'}`);
+                        
+                        const res = await this.fetchWithTimeout(proxyUrl);
+                        if (res.ok) {
+                            // 记住可用的代理
+                            this.state.workingProxy = proxy;
+                            this.state.proxyTested = true;
+                            localStorage.setItem('v_working_proxy', proxy);
+                            console.log(`连接成功: ${proxy || '直连'}`);
+                            return res;
+                        }
+                    } catch (e) {
+                        console.log(`代理 ${proxy || '直连'} 失败:`, e.message);
+                        continue;
+                    }
+                }
+                
+                throw new Error('所有连接方式均失败');
+            },
+
+            // --- Data Fetching ---
+            async fetchVideos(fallbackSearch = false) {
+                const grid = document.getElementById('video-grid');
+                
+                // 如果是fallback搜索，不显示加载动画
+                if (!fallbackSearch) {
+                    grid.innerHTML = `
+                        <div class="col-span-full flex flex-col items-center justify-center py-20 gap-3">
+                            <div class="loader"></div>
+                            <p class="text-stone-400 text-sm" id="loading-status">正在连接资源...</p>
+                        </div>
+                    `;
+                }
+                
+                try {
+                    let apiUrl = `${this.state.currentApi}?ac=detail&pg=${this.state.page}`;
+                    if (this.state.typeId) apiUrl += `&t=${this.state.typeId}`;
+                    if (this.state.keyword) apiUrl += `&wd=${encodeURIComponent(this.state.keyword)}`;
+
+                    const statusEl = document.getElementById('loading-status');
+                    if (statusEl) statusEl.textContent = '正在获取数据...';
+
+                    const res = await this.fetchWithProxy(apiUrl);
+                    const text = await res.text();
+                    
+                    let data;
+                    try {
+                        data = JSON.parse(text);
+                    } catch (e) {
+                        throw new Error('数据解析失败，API可能不兼容');
+                    }
+                    
+                    // 如果是搜索且没有结果，自动尝试其他源
+                    if (this.state.keyword && (!data.list || data.list.length === 0) && !fallbackSearch) {
+                        return await this.searchAllSources();
+                    }
+                    
+                    this.renderGrid(data.list || []);
+                    document.getElementById('page-indicator').textContent = this.state.page;
+                    document.getElementById('btn-prev').disabled = this.state.page <= 1;
+                    document.getElementById('btn-next').disabled = (data.list || []).length < 10; 
+
+                } catch (e) {
+                    console.error('加载失败:', e);
+                    
+                    // 如果是搜索失败，尝试其他源
+                    if (this.state.keyword && !fallbackSearch) {
+                        return await this.searchAllSources();
+                    }
+                    
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-16">
+                            <div class="text-red-400 mb-4">
+                                <svg class="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                </svg>
+                                <p class="font-medium">加载失败</p>
+                            </div>
+                            <p class="text-stone-500 text-sm mb-6">${e.message || '网络连接异常，请稍后重试'}</p>
+                            <div class="flex gap-3 justify-center flex-wrap">
+                                <button onclick="app.retryFetch()" class="px-4 py-2 bg-stone-800 text-white text-sm rounded-lg hover:bg-stone-700 transition-colors">
+                                    重新加载
+                                </button>
+                                <button onclick="app.resetProxy()" class="px-4 py-2 border border-stone-300 text-stone-600 text-sm rounded-lg hover:bg-stone-100 transition-colors">
+                                    重置代理
+                                </button>
+                                <button onclick="app.openSources()" class="px-4 py-2 border border-stone-300 text-stone-600 text-sm rounded-lg hover:bg-stone-100 transition-colors">
+                                    切换源
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            
+            // 搜索所有源
+            async searchAllSources() {
+                const grid = document.getElementById('video-grid');
+                const currentSourceIndex = this.state.sources.findIndex(s => s.url === this.state.currentApi);
+                
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-20 gap-3">
+                        <div class="loader"></div>
+                        <p class="text-stone-400 text-sm">当前源无结果，正在切换其他源搜索...</p>
+                    </div>
+                `;
+                
+                // 尝试其他源
+                for (let i = 0; i < this.state.sources.length; i++) {
+                    if (i === currentSourceIndex) continue; // 跳过当前源
+                    
+                    const source = this.state.sources[i];
+                    try {
+                        const statusEl = grid.querySelector('.text-stone-400');
+                        if (statusEl) statusEl.textContent = `正在搜索 ${source.name}...`;
+                        
+                        let apiUrl = `${source.url}?ac=detail&pg=1&wd=${encodeURIComponent(this.state.keyword)}`;
+                        const res = await this.fetchWithProxy(apiUrl);
+                        const text = await res.text();
+                        
+                        let data;
+                        try {
+                            data = JSON.parse(text);
+                        } catch (e) {
+                            continue; // 尝试下一个源
+                        }
+                        
+                        if (data.list && data.list.length > 0) {
+                            // 找到结果，临时使用这个源
+                            this.renderGrid(data.list);
+                            
+                            // 显示提示信息
+                            const statusBar = document.getElementById('current-source-label');
+                            statusBar.innerHTML = `${this.state.currentApiName} <span class="text-xs text-orange-600">(无结果，显示来自 ${source.name})</span>`;
+                            
+                            document.getElementById('page-indicator').textContent = '1';
+                            document.getElementById('btn-prev').disabled = true;
+                            document.getElementById('btn-next').disabled = data.list.length < 10;
+                            return;
+                        }
+                    } catch (e) {
+                        console.log(`源 ${source.name} 搜索失败:`, e);
+                        continue;
+                    }
+                }
+                
+                if (this.state.keyword) {
+                    const actorMatched = await this.actorFallbackSearch();
+                    if (actorMatched) return;
+                }
+                
+                // 所有源都没有结果
+                grid.innerHTML = '<div class="col-span-full text-center text-stone-400 py-20">所有源均未找到相关资源</div>';
+            },
+
+            async actorFallbackSearch() {
+                if (!this.state.keyword) return false;
+                const keyword = this.state.keyword.trim();
+                if (!keyword) return false;
+
+                const grid = document.getElementById('video-grid');
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-20 gap-3">
+                        <div class="loader"></div>
+                        <p class="text-stone-400 text-sm">正在深度搜索演员/角色...</p>
+                    </div>
+                `;
+
+                // 智能分词：支持空格分隔的多个关键词
+                const tokens = keyword.split(/\s+/).filter(Boolean).map(t => t.toLowerCase());
+                // 紧凑关键词（去除所有空格）用于模糊匹配
+                const compactKeyword = keyword.replace(/\s+/g, '').toLowerCase();
+                // 单字符分解用于更宽松的匹配（如"周星驰" -> ["周","星","驰"]）
+                const charTokens = compactKeyword.split('');
+                
+                const matches = [];
+                const seen = new Set();
+                const maxMatches = 50; // 增加最大匹配数
+                const maxPagesPerSource = 5; // 每个源搜索更多页
+
+                for (let i = 0; i < this.state.sources.length && matches.length < maxMatches; i++) {
+                    const source = this.state.sources[i];
+                    for (let page = 1; page <= maxPagesPerSource && matches.length < maxMatches; page++) {
+                        try {
+                            const statusEl = grid.querySelector('.text-stone-400');
+                            if (statusEl) statusEl.textContent = `深度搜索 ${source.name} · 第${page}页...`;
+                            
+                            const apiUrl = `${source.url}?ac=detail&pg=${page}`;
+                            const res = await this.fetchWithProxy(apiUrl);
+                            const text = await res.text();
+                            let data;
+                            try {
+                                data = JSON.parse(text);
+                            } catch (err) {
+                                continue;
+                            }
+                            
+                            const list = data.list || [];
+                            if (list.length === 0) break; // 没有更多数据了
+                            
+                            list.forEach(item => {
+                                if (seen.has(item.vod_id)) return;
+                                
+                                // 构建搜索目标字符串：包含名称、演员、导演、简介、角色等
+                                const searchFields = [
+                                    item.vod_name || '',
+                                    item.vod_actor || '',
+                                    item.vod_director || '',
+                                    item.vod_blurb || '',      // 简介
+                                    item.vod_content || '',     // 详细介绍
+                                    item.vod_remarks || '',     // 备注
+                                    item.type_name || ''        // 类型名称
+                                ].join(' ').toLowerCase();
+                                
+                                // 紧凑版本用于模糊匹配
+                                const compactFields = searchFields.replace(/\s+/g, '');
+                                
+                                let isMatch = false;
+                                
+                                // 匹配策略1: 精确包含完整关键词
+                                if (compactFields.includes(compactKeyword)) {
+                                    isMatch = true;
+                                }
+                                
+                                // 匹配策略2: 所有分词都匹配
+                                if (!isMatch && tokens.length > 1) {
+                                    isMatch = tokens.every(token => searchFields.includes(token));
+                                }
+                                
+                                // 匹配策略3: 对于中文名字，检查所有字符是否按顺序出现
+                                if (!isMatch && charTokens.length >= 2 && charTokens.length <= 4) {
+                                    // 检查字符是否按顺序出现在字段中
+                                    let lastIndex = -1;
+                                    let allFound = true;
+                                    for (const char of charTokens) {
+                                        const idx = compactFields.indexOf(char, lastIndex + 1);
+                                        if (idx === -1) {
+                                            allFound = false;
+                                            break;
+                                        }
+                                        // 字符间距不能太远（最多间隔3个字符）
+                                        if (lastIndex !== -1 && idx - lastIndex > 4) {
+                                            allFound = false;
+                                            break;
+                                        }
+                                        lastIndex = idx;
+                                    }
+                                    if (allFound) isMatch = true;
+                                }
+                                
+                                // 匹配策略4: 演员字段单独精确匹配
+                                if (!isMatch) {
+                                    const actorField = (item.vod_actor || '').toLowerCase().replace(/\s+/g, '');
+                                    if (actorField.includes(compactKeyword)) {
+                                        isMatch = true;
+                                    }
+                                }
+                                
+                                if (isMatch) {
+                                    seen.add(item.vod_id);
+                                    matches.push(item);
+                                }
+                            });
+                        } catch (error) {
+                            console.log('深度搜索出错:', error.message);
+                        }
+                    }
+                }
+
+                if (matches.length) {
+                    this.renderGrid(matches);
+                    const statusBar = document.getElementById('current-source-label');
+                    if (statusBar) {
+                        statusBar.innerHTML = `${this.state.currentApiName} <span class="text-xs text-orange-600">(深度匹配: 找到${matches.length}个结果)</span>`;
+                    }
+                    document.getElementById('page-indicator').textContent = '1';
+                    document.getElementById('btn-prev').disabled = true;
+                    document.getElementById('btn-next').disabled = true;
+                    return true;
+                }
+
+                return false;
+            },
+
+
+            retryFetch() {
+                this.fetchVideos();
+            },
+
+            resetProxy() {
+                this.state.proxyTested = false;
+                this.state.workingProxy = '';
+                localStorage.removeItem('v_working_proxy');
+                this.fetchVideos();
+            },
+
+            async fetchCategories() {
+                const container = document.getElementById('categories-container');
+                container.innerHTML = '<div class="col-span-full text-center text-stone-400 py-4"><div class="loader mx-auto mb-2"></div>加载分类中...</div>';
+
+                try {
+                    let apiUrl = `${this.state.currentApi}?ac=list`; 
+                    const res = await this.fetchWithProxy(apiUrl);
+                    const text = await res.text();
+                    
+                    let categories = [];
+                    
+                    try {
+                        const data = JSON.parse(text);
+                        categories = data.class || [];
+                    } catch (jsonErr) {
+                        try {
+                            const parser = new DOMParser();
+                            const xmlDoc = parser.parseFromString(text, "text/xml");
+                            const tyNodes = xmlDoc.getElementsByTagName("ty");
+                            categories = Array.from(tyNodes).map(node => ({
+                                type_id: node.getAttribute("id"),
+                                type_name: node.textContent
+                            }));
+                        } catch (xmlErr) {
+                            console.error("XML Parse Error", xmlErr);
+                            container.innerHTML = '<div class="col-span-full text-center text-stone-400 py-4">无法获取分类，请尝试直接搜索</div>';
+                            return;
+                        }
+                    }
+
+                    if (categories.length === 0) {
+                         container.innerHTML = '<div class="grid grid-cols-3 sm:grid-cols-4 gap-3"><div class="col-span-full text-center text-stone-400 py-4">未找到分类</div></div>';
+                         return;
+                    }
+
+                    // 确保使用正确的grid结构
+                    container.innerHTML = '<div class="grid grid-cols-3 sm:grid-cols-4 gap-3"></div>';
+                    const innerGrid = container.querySelector('.grid');
+                    
+                    // 添加分类按钮（支持多选）
+                    categories.forEach(c => {
+                        const isSelected = this.state.selectedCategories.has(c.type_id);
+                        const btn = document.createElement('button');
+                        btn.className = `px-3 py-2 rounded-lg text-sm transition-colors truncate ${
+                            isSelected ? 'bg-stone-800 text-white hover:bg-stone-700' : 'bg-stone-100 hover:bg-stone-200 text-stone-600'
+                        }`;
+                        btn.textContent = c.type_name;
+                        btn.dataset.typeId = c.type_id;
+                        btn.dataset.typeName = c.type_name;
+                        btn.onclick = () => this.toggleCategory(c.type_id, c.type_name, btn);
+                        innerGrid.appendChild(btn);
+                    });
+                    
+                    // 更新特殊模式按钮状态
+                    this.updateSpecialModeButtons();
+                    // 更新选择计数
+                    this.updateSelectionCount();
+
+                } catch (e) {
+                    console.error('分类加载失败:', e);
+                    container.innerHTML = `
+                        <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                            <div class="col-span-full text-center text-stone-400 py-4">
+                                <p class="mb-2">获取分类失败</p>
+                                <button onclick="app.fetchCategories()" class="text-xs px-3 py-1 bg-stone-200 rounded hover:bg-stone-300 transition-colors">重试</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            
+            // 切换分类选中状态（支持多选）
+            toggleCategory(typeId, typeName, btnElement) {
+                if (this.state.selectedCategories.has(typeId)) {
+                    this.state.selectedCategories.delete(typeId);
+                    btnElement.className = 'px-3 py-2 rounded-lg text-sm transition-colors truncate bg-stone-100 hover:bg-stone-200 text-stone-600';
+                } else {
+                    this.state.selectedCategories.add(typeId);
+                    btnElement.className = 'px-3 py-2 rounded-lg text-sm transition-colors truncate bg-stone-800 text-white hover:bg-stone-700';
+                }
+                this.updateSelectionCount();
+            },
+            
+            // 切换特殊模式（热门榜/高分榜）
+            toggleSpecialMode(mode) {
+                if (this.state.specialMode === mode) {
+                    this.state.specialMode = null;
+                } else {
+                    this.state.specialMode = mode;
+                }
+                this.updateSpecialModeButtons();
+                this.updateSelectionCount();
+            },
+            
+            // 更新特殊模式按钮状态
+            updateSpecialModeButtons() {
+                const hotBtn = document.getElementById('btn-hot');
+                const scoreBtn = document.getElementById('btn-score');
+                
+                if (hotBtn) {
+                    if (this.state.specialMode === 'hot') {
+                        hotBtn.className = 'px-4 py-2 text-sm rounded-lg border transition-colors bg-orange-600 border-orange-600 text-white hover:bg-orange-700';
+                    } else {
+                        hotBtn.className = 'px-4 py-2 text-sm rounded-lg border transition-colors bg-white border-stone-200 text-stone-600 hover:bg-stone-50';
+                    }
+                }
+                
+                if (scoreBtn) {
+                    if (this.state.specialMode === 'score') {
+                        scoreBtn.className = 'px-4 py-2 text-sm rounded-lg border transition-colors bg-amber-600 border-amber-600 text-white hover:bg-amber-700';
+                    } else {
+                        scoreBtn.className = 'px-4 py-2 text-sm rounded-lg border transition-colors bg-white border-stone-200 text-stone-600 hover:bg-stone-50';
+                    }
+                }
+            },
+            
+            // 更新选择计数
+            updateSelectionCount() {
+                const countEl = document.getElementById('selected-count');
+                if (countEl) {
+                    const catCount = this.state.selectedCategories.size;
+                    const modeText = this.state.specialMode === 'hot' ? '热门榜' : 
+                                    this.state.specialMode === 'score' ? '高分榜' : '';
+                    
+                    if (catCount > 0 && modeText) {
+                        countEl.textContent = `已选择 ${catCount} 个分类 + ${modeText}`;
+                    } else if (catCount > 0) {
+                        countEl.textContent = `已选择 ${catCount} 个分类`;
+                    } else if (modeText) {
+                        countEl.textContent = `已选择 ${modeText}`;
+                    } else {
+                        countEl.textContent = '未选择分类';
+                    }
+                }
+            },
+            
+            // 清空所有选择
+            clearSelection() {
+                this.state.selectedCategories.clear();
+                this.state.specialMode = null;
+                
+                // 重置所有按钮状态
+                const container = document.getElementById('categories-container');
+                const buttons = container.querySelectorAll('button');
+                buttons.forEach(btn => {
+                    btn.className = 'px-3 py-2 rounded-lg text-sm transition-colors truncate bg-stone-100 hover:bg-stone-200 text-stone-600';
+                });
+                
+                this.updateSpecialModeButtons();
+                this.updateSelectionCount();
+            },
+            
+            // 应用筛选条件
+            async applyFilters() {
+                this.closeModal();
+                
+                // 如果有选择的分类或特殊模式，执行筛选
+                if (this.state.selectedCategories.size > 0 || this.state.specialMode) {
+                    await this.fetchFilteredVideos();
+                } else {
+                    // 没有选择则显示全部
+                    this.state.typeId = null;
+                    this.state.keyword = '';
+                    this.state.page = 1;
+                    this.updateStatusBar();
+                    await this.fetchVideos();
+                }
+            },
+            
+            // 获取筛选后的视频
+            async fetchFilteredVideos() {
+                const grid = document.getElementById('video-grid');
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center py-20 gap-3">
+                        <div class="loader"></div>
+                        <p class="text-stone-400 text-sm">正在加载筛选结果...</p>
+                    </div>
+                `;
+                
+                try {
+                    let allVideos = [];
+                    const maxPages = 10; // 最多获取10页数据用于排序
+                    
+                    // 如果选择了分类，获取这些分类的数据
+                    if (this.state.selectedCategories.size > 0) {
+                        for (const typeId of this.state.selectedCategories) {
+                            for (let page = 1; page <= 3; page++) { // 每个分类获取3页
+                                const apiUrl = `${this.state.currentApi}?ac=detail&t=${typeId}&pg=${page}`;
+                                const res = await this.fetchWithProxy(apiUrl);
+                                const text = await res.text();
+                                const data = JSON.parse(text);
+                                if (data.list && data.list.length > 0) {
+                                    allVideos = allVideos.concat(data.list);
+                                } else {
+                                    break; // 没有更多数据
+                                }
+                            }
+                        }
+                    } else {
+                        // 如果没有选择分类，获取所有视频
+                        for (let page = 1; page <= maxPages; page++) {
+                            const apiUrl = `${this.state.currentApi}?ac=detail&pg=${page}`;
+                            const res = await this.fetchWithProxy(apiUrl);
+                            const text = await res.text();
+                            const data = JSON.parse(text);
+                            if (data.list && data.list.length > 0) {
+                                allVideos = allVideos.concat(data.list);
+                            } else {
+                                break; // 没有更多数据
+                            }
+                        }
+                    }
+                    
+                    // 去重（基于vod_id）
+                    const uniqueVideos = Array.from(
+                        new Map(allVideos.map(v => [v.vod_id, v])).values()
+                    );
+                    
+                    // 根据特殊模式排序
+                    let sortedVideos = uniqueVideos;
+                    if (this.state.specialMode === 'hot') {
+                        // 热门榜：按更新时间和播放次数排序（API可能没有播放次数，用更新时间代替）
+                        sortedVideos = uniqueVideos.sort((a, b) => {
+                            // 优先按更新时间排序
+                            const timeA = new Date(a.vod_time || '1970-01-01').getTime();
+                            const timeB = new Date(b.vod_time || '1970-01-01').getTime();
+                            return timeB - timeA;
+                        });
+                    } else if (this.state.specialMode === 'score') {
+                        // 高分榜：按评分排序
+                        sortedVideos = uniqueVideos.sort((a, b) => {
+                            const scoreA = parseFloat(a.vod_score || '0');
+                            const scoreB = parseFloat(b.vod_score || '0');
+                            return scoreB - scoreA;
+                        }).filter(v => parseFloat(v.vod_score || '0') > 0); // 过滤掉没有评分的
+                    }
+                    
+                    // 只显示前50个结果
+                    const displayVideos = sortedVideos.slice(0, 50);
+                    
+                    // 更新状态栏
+                    const statusBar = document.getElementById('current-source-label');
+                    const catLabel = document.getElementById('current-category-label');
+                    
+                    let filterText = [];
+                    if (this.state.selectedCategories.size > 0) {
+                        filterText.push(`${this.state.selectedCategories.size}个分类`);
+                    }
+                    if (this.state.specialMode === 'hot') {
+                        filterText.push('热门榜');
+                    } else if (this.state.specialMode === 'score') {
+                        filterText.push('高分榜');
+                    }
+                    
+                    if (filterText.length > 0) {
+                        catLabel.textContent = `筛选: ${filterText.join(' + ')}`;
+                        catLabel.classList.remove('hidden');
+                    }
+                    
+                    // 渲染结果
+                    this.renderGrid(displayVideos);
+                    
+                    // 禁用分页（因为这是筛选结果）
+                    document.getElementById('page-indicator').textContent = '筛选结果';
+                    document.getElementById('btn-prev').disabled = true;
+                    document.getElementById('btn-next').disabled = true;
+                    
+                } catch (e) {
+                    console.error('筛选失败:', e);
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-16">
+                            <p class="text-red-400 mb-4">筛选失败</p>
+                            <button onclick="app.resetHome()" class="px-4 py-2 bg-stone-800 text-white text-sm rounded-lg hover:bg-stone-700 transition-colors">
+                                返回首页
+                            </button>
+                        </div>
+                    `;
+                }
+            },
+
+            // --- UI Rendering ---
+
+            renderGrid(videos) {
+                const grid = document.getElementById('video-grid');
+                grid.innerHTML = '';
+                
+                // 保存当前页面的视频数据
+                this.state.currentVideos = videos;
+                
+                if (videos.length === 0) {
+                    grid.innerHTML = '<div class="col-span-full text-center text-stone-400 py-20">没有找到相关资源</div>';
+                    return;
+                }
+
+                videos.forEach(v => {
+                    const card = document.createElement('div');
+                    card.className = 'group relative flex flex-col gap-2 cursor-pointer fade-in';
+                    card.dataset.vodId = v.vod_id; // 保存ID用于查找
+                    card.onclick = () => this.openPlayer(v);
+
+                    // Image wrapper
+                    const imgWrap = document.createElement('div');
+                    imgWrap.className = 'relative aspect-[2/3] bg-stone-200 rounded-xl overflow-hidden shadow-sm transition-shadow duration-300 group-hover:shadow-md';
+                    
+                    const img = document.createElement('img');
+                    img.src = v.vod_pic;
+                    img.alt = v.vod_name;
+                    img.className = 'w-full h-full object-cover transition-transform duration-500 group-hover:scale-105';
+                    img.loading = 'lazy';
+                    img.onerror = function() { this.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTQ5NDk0IiBzdHJva2Utd2lkdGg9IjIiPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgcng9IjIiIHJ5PSIyIi8+PGNpcmNsZSBjeD0iOC41IiBjeT0iOC41IiByPSIxLjUiLz48cG9seWxpbmUgcG9pbnRzPSIyMSAxNSAxNiAxMCA1IDIxIi8+PC9zdmc+'; this.className += ' p-8 opacity-50'; };
+                    
+                    // Score (左上角评分)
+                    const score = parseFloat(v.vod_score || '0');
+                    const scoreTag = document.createElement('div');
+                    scoreTag.className = 'absolute top-2 left-2 bg-amber-500/80 backdrop-blur-sm text-white text-xs font-bold px-2 py-0.5 rounded-md cursor-pointer hover:bg-amber-600/80 transition-colors z-10';
+                    scoreTag.textContent = score > 0 ? score.toFixed(1) : 'N/A';
+                    scoreTag.onclick = (e) => {
+                        e.stopPropagation();
+                        this.openVideoDetails(v);
+                    };
+                    
+                    // Tag (Quality/Note) 右上角
+                    const tag = document.createElement('span');
+                    tag.className = 'absolute top-2 right-2 bg-stone-900/70 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded-md';
+                    tag.textContent = v.vod_remarks || v.vod_year || '更新';
+                    
+                    // 如果有观看历史，显示标记（左下角）
+                    if (this.state.watchHistory[v.vod_id] !== undefined) {
+                        const watchedTag = document.createElement('span');
+                        watchedTag.className = 'absolute bottom-2 left-2 bg-orange-600/70 backdrop-blur-sm text-white text-[10px] px-2 py-0.5 rounded-md';
+                        watchedTag.textContent = `已看${this.state.watchHistory[v.vod_id] + 1}集`;
+                        imgWrap.appendChild(watchedTag);
+                    }
+
+                    // Play icon overlay
+                    const playOverlay = document.createElement('div');
+                    playOverlay.className = 'absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 duration-300';
+                    playOverlay.innerHTML = '<div class="w-10 h-10 bg-white/90 rounded-full flex items-center justify-center text-stone-800 shadow-lg"><svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>';
+
+                    imgWrap.appendChild(img);
+                    imgWrap.appendChild(scoreTag);
+                    imgWrap.appendChild(tag);
+                    imgWrap.appendChild(playOverlay);
+
+                    // Text Info
+                    const info = document.createElement('div');
+                    info.className = 'flex flex-col px-1';
+                    
+                    const title = document.createElement('h3');
+                    title.className = 'font-medium text-stone-800 text-sm line-clamp-1 group-hover:text-stone-600 transition-colors';
+                    title.textContent = v.vod_name;
+
+                    const sub = document.createElement('p');
+                    sub.className = 'text-xs text-stone-400 line-clamp-1';
+                    sub.textContent = [v.vod_area, v.vod_year, v.vod_actor].filter(Boolean).join(' · ');
+
+                    info.appendChild(title);
+                    info.appendChild(sub);
+
+                    card.appendChild(imgWrap);
+                    card.appendChild(info);
+                    grid.appendChild(card);
+                });
+            },
+            
+            // 打开视频详情弹窗
+            openVideoDetails(video) {
+                const content = document.getElementById('details-content');
+                
+                // 构建详情HTML
+                const detailsHTML = `
+                    <div class="space-y-4">
+                        <!-- 顶部信息 -->
+                        <div class="flex gap-4">
+                            <img src="${video.vod_pic}" alt="${video.vod_name}" 
+                                class="w-32 h-48 object-cover rounded-lg bg-stone-200 flex-shrink-0"
+                                onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTQ5NDk0IiBzdHJva2Utd2lkdGg9IjIiPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgcng9IjIiIHJ5PSIyIi8+PGNpcmNsZSBjeD0iOC41IiBjeT0iOC41IiByPSIxLjUiLz48cG9seWxpbmUgcG9pbnRzPSIyMSAxNSAxNiAxMCA1IDIxIi8+PC9zdmc+'">
+                            <div class="flex-grow">
+                                <h2 class="text-xl font-bold text-stone-800 mb-2">${video.vod_name}</h2>
+                                <div class="grid grid-cols-2 gap-2 text-sm">
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">评分:</span>
+                                        <span class="text-amber-600 font-bold">${video.vod_score || 'N/A'}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">年份:</span>
+                                        <span class="text-stone-700">${video.vod_year || '-'}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">地区:</span>
+                                        <span class="text-stone-700">${video.vod_area || '-'}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">类型:</span>
+                                        <span class="text-stone-700">${video.vod_class || video.type_name || '-'}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">语言:</span>
+                                        <span class="text-stone-700">${video.vod_lang || '-'}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <span class="text-stone-500">时长:</span>
+                                        <span class="text-stone-700">${video.vod_duration || '-'}</span>
+                                    </div>
+                                </div>
+                                <div class="mt-2">
+                                    <span class="inline-block px-2 py-1 bg-stone-100 text-stone-600 text-xs rounded">
+                                        ${video.vod_remarks || '已更新'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 导演 -->
+                        ${video.vod_director ? `
+                        <div>
+                            <h3 class="text-sm font-medium text-stone-500 mb-1">导演</h3>
+                            <p class="text-stone-700 text-sm">${video.vod_director}</p>
+                        </div>
+                        ` : ''}
+                        
+                        <!-- 主演 -->
+                        ${video.vod_actor ? `
+                        <div>
+                            <h3 class="text-sm font-medium text-stone-500 mb-1">主演</h3>
+                            <p class="text-stone-700 text-sm">${video.vod_actor}</p>
+                        </div>
+                        ` : ''}
+                        
+                        <!-- 剧情简介 -->
+                        <div>
+                            <h3 class="text-sm font-medium text-stone-500 mb-1">剧情简介</h3>
+                            <p class="text-stone-700 text-sm leading-relaxed">
+                                ${video.vod_content ? video.vod_content.replace(/<[^>]*>/g, '') : (video.vod_blurb || '暂无简介')}
+                            </p>
+                        </div>
+                        
+                        <!-- 剧集数量 -->
+                        ${video.vod_play_url ? `
+                        <div>
+                            <h3 class="text-sm font-medium text-stone-500 mb-1">剧集信息</h3>
+                            <p class="text-stone-700 text-sm">
+                                共 ${(video.vod_play_url.split('#').filter(p => p.trim()).length)} 集
+                            </p>
+                        </div>
+                        ` : ''}
+                        
+                        <!-- 操作按钮 -->
+                        <div class="flex gap-3 pt-4 border-t border-stone-200">
+                            <button onclick="app.closeModal(); app.openPlayer(app.findVideoInGrid('${video.vod_id}') || ${JSON.stringify(video).replace(/"/g, '&quot;')})" 
+                                class="px-4 py-2 bg-stone-800 text-white text-sm rounded-lg hover:bg-stone-700 transition-colors">
+                                立即播放
+                            </button>
+                            <button onclick="app.toggleFavoriteFromDetails(${JSON.stringify(video).replace(/"/g, '&quot;')})" 
+                                id="details-fav-btn"
+                                class="px-4 py-2 border border-stone-300 text-stone-600 text-sm rounded-lg hover:bg-stone-100 transition-colors">
+                                ${this.state.favorites.some(v => v.vod_id === video.vod_id) ? '取消收藏' : '收藏'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                content.innerHTML = detailsHTML;
+                this.openModal('modal-details');
+            },
+            
+            // 从详情页切换收藏状态
+            toggleFavoriteFromDetails(video) {
+                this.toggleFavorite(video);
+                const btn = document.getElementById('details-fav-btn');
+                if (btn) {
+                    const isFav = this.state.favorites.some(v => v.vod_id === video.vod_id);
+                    btn.textContent = isFav ? '取消收藏' : '收藏';
+                }
+            },
+            
+            // 打开剧集列表弹窗
+            openEpisodeList() {
+                if (!this.state.currentEpisodes || this.state.currentEpisodes.length === 0) return;
+                
+                const grid = document.getElementById('episode-grid');
+                grid.innerHTML = '';
+                
+                this.state.currentEpisodes.forEach((ep, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = `px-3 py-2 text-xs rounded-lg border transition-colors ${
+                        idx === this.state.currentEpisodeIndex 
+                        ? 'bg-stone-800 text-white border-stone-800' 
+                        : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                    }`;
+                    btn.textContent = ep.name;
+                    btn.onclick = () => {
+                        // 更新当前索引
+                        this.state.currentEpisodeIndex = idx;
+                        
+                        // 保存观看历史
+                        if (this.state.currentVideo) {
+                            this.state.watchHistory[this.state.currentVideo.vod_id] = idx;
+                            localStorage.setItem('v_watch_history', JSON.stringify(this.state.watchHistory));
+                        }
+                        
+                        // 更新播放器中的高亮
+                        const playerEps = document.getElementById('player-episodes');
+                        Array.from(playerEps.children).forEach(c => c.classList.remove('bg-stone-800', 'text-white', 'border-stone-600'));
+                        if (playerEps.children[idx]) {
+                            playerEps.children[idx].classList.add('bg-stone-800', 'text-white', 'border-stone-600');
+                        }
+                        
+                        // 播放选中的剧集
+                        this.playUrl(ep.url, ep.name);
+                        
+                        // 关闭弹窗
+                        this.closeModal();
+                    };
+                    grid.appendChild(btn);
+                });
+                
+                this.openModal('modal-episodes');
+            },
+
+            renderSourcesList() {
+                const list = document.getElementById('sources-list');
+                list.innerHTML = '';
+                this.state.sources.forEach((s, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between p-3 bg-stone-50 rounded-lg border border-stone-100 hover:border-stone-200 cursor-pointer';
+                    item.onclick = () => this.switchSource(s);
+                    
+                    const name = document.createElement('div');
+                    name.className = 'text-sm font-medium text-stone-700';
+                    name.textContent = s.name + (s.url === this.state.currentApi ? ' (当前)' : '');
+
+                    item.appendChild(name);
+                    list.appendChild(item);
+                });
+            },
+
+            renderFavorites() {
+                const container = document.getElementById('favorites-container');
+                container.innerHTML = '';
+                
+                if (this.state.favorites.length === 0) {
+                    container.innerHTML = '<p class="col-span-full text-center text-stone-400 py-8">暂无收藏</p>';
+                    return;
+                }
+
+                this.state.favorites.forEach(v => {
+                    // Simplified card for favorites
+                    const div = document.createElement('div');
+                    div.className = 'flex gap-3 p-2 rounded-lg hover:bg-stone-50 transition-colors cursor-pointer group relative';
+                    
+                    const img = document.createElement('img');
+                    img.src = v.vod_pic;
+                    img.className = 'w-16 h-24 object-cover rounded-md bg-stone-200 flex-shrink-0';
+                    img.onclick = () => { this.closeModal(); this.searchAndPlay(v); };
+
+                    const info = document.createElement('div');
+                    info.className = 'flex flex-col justify-center flex-grow overflow-hidden';
+                    
+                    // 检查是否有观看历史
+                    const hasHistory = this.state.watchHistory[v.vod_id] !== undefined;
+                    const historyText = hasHistory ? `<p class="text-xs text-orange-600 mt-0.5">上次观看: 第${this.state.watchHistory[v.vod_id] + 1}集</p>` : '';
+                    
+                    info.innerHTML = `
+                        <h4 class="text-sm font-medium text-stone-800 truncate">${v.vod_name}</h4>
+                        <p class="text-xs text-stone-400 mt-1 truncate">${v.vod_remarks}</p>
+                        ${historyText}
+                    `;
+                    info.onclick = () => { this.closeModal(); this.searchAndPlay(v); };
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.className = 'absolute top-2 right-2 p-1 bg-white shadow rounded-full text-stone-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity';
+                    removeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
+                    removeBtn.onclick = (e) => {
+                        e.stopPropagation();
+                        this.toggleFavorite(v);
+                        this.renderFavorites(); // Refresh list
+                    };
+
+                    div.appendChild(img);
+                    div.appendChild(info);
+                    div.appendChild(removeBtn);
+                    container.appendChild(div);
+                });
+            },
+
+            // --- Player ---
+            
+            // 从收藏夹搜索并播放
+            async searchAndPlay(video) {
+                // 先搜索视频
+                this.state.keyword = video.vod_name;
+                this.state.page = 1;
+                this.state.typeId = null;
+                this.updateStatusBar();
+                await this.fetchVideos();
+                
+                // 延迟打开播放器，等待搜索结果渲染
+                setTimeout(() => {
+                    // 尝试从搜索结果中找到该视频
+                    const foundVideo = this.findVideoInGrid(video.vod_id);
+                    if (foundVideo) {
+                        this.openPlayer(foundVideo);
+                    } else {
+                        // 如果没找到，直接用原始数据播放
+                        this.openPlayer(video);
+                    }
+                }, 500);
+            },
+            
+            // 在当前网格中查找视频
+            findVideoInGrid(vodId) {
+                // 从保存的当前页面数据中查找
+                return this.state.currentVideos.find(v => v.vod_id === vodId) || null;
+            },
+
+            openPlayer(video) {
+                this.state.currentVideo = video;
+                this.state.currentEpisodes = [];
+                this.state.currentEpisodeIndex = 0;
+                
+                const modal = document.getElementById('modal-player');
+                const overlay = document.getElementById('modal-overlay');
+                const title = document.getElementById('player-title');
+                const epList = document.getElementById('player-episodes');
+                const favBtn = document.getElementById('player-fav-btn');
+
+                // 隐藏错误提示
+                document.getElementById('player-error').classList.add('hidden');
+                document.getElementById('player-error').classList.remove('flex');
+
+                title.textContent = video.vod_name;
+                
+                // Parse Play URLs - 处理不同格式的播放链接
+                let playData = video.vod_play_url || '';
+                
+                // 如果有多个播放源，尝试找到m3u8格式的
+                if (playData.includes('$$$')) {
+                    const sources = playData.split('$$$');
+                    // 优先找m3u8格式
+                    const m3u8Source = sources.find(s => s.includes('.m3u8'));
+                    if (m3u8Source) {
+                        playData = m3u8Source;
+                    } else {
+                        playData = sources[0]; // 否则用第一个
+                    }
+                }
+
+                // 解析剧集列表
+                const episodes = playData.split('#').filter(p => p.trim()).map(p => {
+                    const parts = p.split('$');
+                    if (parts.length >= 2) {
+                        return { name: parts[0], url: parts[1] };
+                    } else if (p.trim()) {
+                        return { name: '正片', url: p.trim() };
+                    }
+                    return null;
+                }).filter(Boolean);
+
+                this.state.currentEpisodes = episodes;
+
+                // Render Episodes (横向滚动列表)
+                epList.innerHTML = '';
+                episodes.forEach((ep, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'flex-shrink-0 px-3 py-1.5 text-xs rounded border border-stone-700 text-stone-400 hover:text-stone-100 hover:border-stone-500 transition-colors whitespace-nowrap';
+                    btn.textContent = ep.name;
+                    btn.dataset.episodeIndex = idx;
+                    btn.onclick = () => {
+                        this.state.currentEpisodeIndex = idx;
+                        // 保存观看历史
+                        this.state.watchHistory[video.vod_id] = idx;
+                        localStorage.setItem('v_watch_history', JSON.stringify(this.state.watchHistory));
+                        
+                        // Highlight active
+                        Array.from(epList.children).forEach(c => c.classList.remove('bg-stone-800', 'text-white', 'border-stone-600'));
+                        btn.classList.add('bg-stone-800', 'text-white', 'border-stone-600');
+                        
+                        // 同步更新剧集列表弹窗中的高亮（如果打开的话）
+                        const episodeGrid = document.getElementById('episode-grid');
+                        if (episodeGrid && episodeGrid.children[idx]) {
+                            Array.from(episodeGrid.children).forEach(c => {
+                                c.classList.remove('bg-stone-800', 'text-white', 'border-stone-800');
+                                c.classList.add('bg-white', 'border-stone-200', 'text-stone-600');
+                            });
+                            episodeGrid.children[idx].classList.remove('bg-white', 'border-stone-200', 'text-stone-600');
+                            episodeGrid.children[idx].classList.add('bg-stone-800', 'text-white', 'border-stone-800');
+                        }
+                        
+                        this.playUrl(ep.url, ep.name);
+                    };
+                    epList.appendChild(btn);
+                });
+                
+                // 根据观看历史选择剧集，如果没有历史则播放第一集
+                const lastWatched = this.state.watchHistory[video.vod_id];
+                const targetIndex = (lastWatched !== undefined && lastWatched < episodes.length) ? lastWatched : 0;
+                
+                if (epList.children[targetIndex]) {
+                    epList.children[targetIndex].click();
+                    // 滚动到目标剧集
+                    setTimeout(() => {
+                        epList.children[targetIndex].scrollIntoView({ behavior: 'smooth', inline: 'center' });
+                    }, 100);
+                }
+
+                // Setup Favorite Button State
+                this.updateFavBtnState();
+                favBtn.onclick = () => {
+                    this.toggleFavorite(video);
+                    this.updateFavBtnState();
+                };
+
+                // Show Modal
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                modal.classList.remove('hidden');
+                setTimeout(() => modal.classList.remove('scale-95'), 10);
+            },
+
+            playUrl(url, episodeName = '') {
+                const video = document.getElementById('video-player');
+                const errorDiv = document.getElementById('player-error');
+                
+                // 保存当前播放的URL
+                this.state.currentPlayUrl = url;
+                
+                // Update External Link Button
+                const extBtn = document.getElementById('player-ext-btn');
+                if (extBtn) {
+                    extBtn.onclick = () => window.open(url, '_blank');
+                }
+
+                // 重置错误状态
+                errorDiv.classList.add('hidden');
+                errorDiv.classList.remove('flex');
+                
+                // 停止之前的播放
+                if (window.hls) {
+                    window.hls.destroy();
+                    window.hls = null;
+                }
+                video.pause();
+                video.src = '';
+
+                // 检查URL是否有效
+                if (!url || url === 'null' || url === 'undefined') {
+                    this.showPlayerError('无效的播放链接');
+                    return;
+                }
+
+                // 尝试播放
+                if (url.includes('.m3u8')) {
+                    // HLS流媒体
+                    if (Hls.isSupported()) {
+                        window.hls = new Hls({
+                            maxLoadingDelay: 10,
+                            maxBufferLength: 30,
+                            maxMaxBufferLength: 60
+                        });
+                        
+                        window.hls.on(Hls.Events.ERROR, (event, data) => {
+                            console.error('HLS Error:', data);
+                            if (data.fatal) {
+                                switch(data.type) {
+                                    case Hls.ErrorTypes.NETWORK_ERROR:
+                                        this.showPlayerError('网络错误，请检查网络连接');
+                                        break;
+                                    case Hls.ErrorTypes.MEDIA_ERROR:
+                                        this.showPlayerError('媒体错误，视频格式可能不支持');
+                                        break;
+                                    default:
+                                        this.showPlayerError('播放失败，请尝试外部播放器');
+                                        break;
+                                }
+                            }
+                        });
+                        
+                        window.hls.loadSource(url);
+                        window.hls.attachMedia(video);
+                        window.hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                            video.play().catch(err => {
+                                console.error('播放失败:', err);
+                            });
+                        });
+                    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        // iOS Safari 原生HLS支持
+                        video.src = url;
+                        video.addEventListener('loadedmetadata', function() {
+                            video.play().catch(err => {
+                                console.error('播放失败:', err);
+                            });
+                        });
+                    } else {
+                        this.showPlayerError('浏览器不支持HLS播放，请使用外部播放器');
+                    }
+                } else if (url.includes('.mp4') || url.includes('.webm')) {
+                    // 普通视频文件
+                    video.src = url;
+                    video.play().catch(err => {
+                        console.error('播放失败:', err);
+                        this.showPlayerError('视频加载失败，请尝试外部播放器');
+                    });
+                } else {
+                    // 尝试作为普通视频播放
+                    video.src = url;
+                    video.play().catch(err => {
+                        console.error('播放失败:', err);
+                        this.showPlayerError('不支持的视频格式，请使用外部播放器');
+                    });
+                }
+                
+                // 监听错误事件
+                video.onerror = (e) => {
+                    console.error('Video error:', e);
+                    this.showPlayerError('视频加载失败，请尝试刷新或外部播放');
+                };
+            },
+            
+            showPlayerError(message) {
+                const errorDiv = document.getElementById('player-error');
+                const errorMsg = errorDiv.querySelector('.text-stone-400');
+                errorMsg.textContent = message;
+                errorDiv.classList.remove('hidden');
+                errorDiv.classList.add('flex');
+            },
+            
+            refreshPlayer() {
+                // 刷新当前剧集
+                if (this.state.currentEpisodes && this.state.currentEpisodeIndex >= 0) {
+                    const episode = this.state.currentEpisodes[this.state.currentEpisodeIndex];
+                    if (episode) {
+                        this.playUrl(episode.url, episode.name);
+                    }
+                }
+            },
+            
+            retryCurrentEpisode() {
+                this.refreshPlayer();
+            },
+            
+            openCurrentExternal() {
+                if (this.state.currentPlayUrl) {
+                    window.open(this.state.currentPlayUrl, '_blank');
+                }
+            },
+
+            closePlayer() {
+                const video = document.getElementById('video-player');
+                video.pause();
+                video.src = '';
+                if (window.hls) window.hls.destroy();
+                
+                const modal = document.getElementById('modal-player');
+                modal.classList.add('hidden', 'scale-95');
+                this.closeModal(); // Reuse generic close logic for overlay
+            },
+
+            // --- Interactions & Utility ---
+
+            resetHome() {
+                this.state.page = 1;
+                this.state.typeId = null;
+                this.state.keyword = '';
+                this.state.selectedCategories.clear();
+                this.state.specialMode = null;
+                this.updateStatusBar();
+                this.fetchVideos();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            },
+
+            updateStatusBar() {
+                document.getElementById('current-source-label').textContent = this.state.currentApiName;
+                const catLabel = document.getElementById('current-category-label');
+                if (this.state.keyword) {
+                    catLabel.textContent = `搜索: "${this.state.keyword}"`;
+                    catLabel.classList.remove('hidden');
+                } else if (this.state.typeId) {
+                    // Category name update happens in setCategory, but we can clear it here if null
+                } else {
+                    catLabel.classList.add('hidden');
+                }
+            },
+
+            setCategory(id, name) {
+                // 单选分类（旧功能保留）
+                this.state.typeId = id;
+                this.state.page = 1;
+                this.state.keyword = '';
+                this.state.selectedCategories.clear();
+                this.state.specialMode = null;
+                this.closeModal();
+                
+                const catLabel = document.getElementById('current-category-label');
+                if (id) {
+                    catLabel.textContent = `分类: ${name}`;
+                    catLabel.classList.remove('hidden');
+                } else {
+                    catLabel.classList.add('hidden');
+                }
+                
+                this.fetchVideos();
+            },
+
+            prevPage() {
+                if (this.state.page > 1) {
+                    this.state.page--;
+                    this.fetchVideos();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            },
+
+            nextPage() {
+                this.state.page++;
+                this.fetchVideos();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            },
+
+            // --- Modal Managers ---
+
+            openModal(id) {
+                const overlay = document.getElementById('modal-overlay');
+                const modal = document.getElementById(id);
+                
+                // Close any open modals first inside overlay
+                ['modal-search', 'modal-categories', 'modal-sources', 'modal-favorites', 'modal-player', 'modal-details', 'modal-episodes'].forEach(mid => {
+                    const m = document.getElementById(mid);
+                    if(m && mid !== id) m.classList.add('hidden', 'scale-95');
+                });
+
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.remove('opacity-0'), 10);
+                
+                modal.classList.remove('hidden');
+                setTimeout(() => modal.classList.remove('scale-95'), 10);
+            },
+
+            closeModal() {
+                const overlay = document.getElementById('modal-overlay');
+                overlay.classList.add('opacity-0');
+                
+                // Hide all modals
+                ['modal-search', 'modal-categories', 'modal-sources', 'modal-favorites', 'modal-player', 'modal-details', 'modal-episodes'].forEach(mid => {
+                    document.getElementById(mid).classList.add('hidden', 'scale-95');
+                });
+                
+                setTimeout(() => overlay.classList.add('hidden'), 300);
+                
+                // Stop player if open
+                const video = document.getElementById('video-player');
+                if(!video.paused) {
+                    video.pause();
+                }
+            },
+
+            // --- Features ---
+
+            openSearch() {
+                this.openModal('modal-search');
+                setTimeout(() => document.getElementById('search-input').focus(), 100);
+            },
+
+            doSearch() {
+                const val = document.getElementById('search-input').value.trim();
+                if (val) {
+                    this.state.keyword = val;
+                    this.state.page = 1;
+                    this.state.typeId = null;
+                    this.closeModal();
+                    this.updateStatusBar();
+                    this.fetchVideos();
+                }
+            },
+
+            openCategories() {
+                this.fetchCategories();
+                this.openModal('modal-categories');
+            },
+
+            openSources() {
+                this.renderSourcesList();
+                this.openModal('modal-sources');
+            },
+
+            addSource() {
+                const name = document.getElementById('source-name').value.trim();
+                const url = document.getElementById('source-url').value.trim();
+                if (name && url) {
+                    // Check if exists
+                    const existingIdx = this.state.sources.findIndex(s => s.url === url);
+                    if (existingIdx >= 0) {
+                        this.state.sources[existingIdx].name = name;
+                    } else {
+                        this.state.sources.push({ name, url });
+                    }
+                    localStorage.setItem('v_sources', JSON.stringify(this.state.sources));
+                    this.renderSourcesList();
+                    document.getElementById('source-name').value = '';
+                    document.getElementById('source-url').value = '';
+                }
+            },
+
+
+
+            switchSource(source) {
+                this.state.currentApi = source.url;
+                this.state.currentApiName = source.name;
+                localStorage.setItem('v_current_api', source.url);
+                this.resetHome();
+                this.closeModal();
+            },
+
+            openFavorites() {
+                this.renderFavorites();
+                this.openModal('modal-favorites');
+            },
+
+            toggleFavorite(video) {
+                const idx = this.state.favorites.findIndex(v => v.vod_id === video.vod_id);
+                if (idx >= 0) {
+                    this.state.favorites.splice(idx, 1);
+                } else {
+                    this.state.favorites.push(video);
+                }
+                localStorage.setItem('v_favorites', JSON.stringify(this.state.favorites));
+            },
+
+            updateFavBtnState() {
+                const btn = document.getElementById('player-fav-btn');
+                if (!this.state.currentVideo) return;
+                const isFav = this.state.favorites.some(v => v.vod_id === this.state.currentVideo.vod_id);
+                if (isFav) {
+                    btn.textContent = '已收藏';
+                    btn.classList.add('bg-stone-800', 'text-stone-200');
+                    btn.classList.remove('text-stone-400');
+                } else {
+                    btn.textContent = '收藏';
+                    btn.classList.remove('bg-stone-800', 'text-stone-200');
+                    btn.classList.add('text-stone-400');
+                }
+            }
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => app.init());
+
+    </script>
+</body>
+</html>
